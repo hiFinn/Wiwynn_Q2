@@ -1,0 +1,88 @@
+name: Validate application
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  mariadb-tests:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.7.2
+        env:
+          MARIADB_ROOT_PASSWORD: ci-root-only
+          MARIADB_DATABASE: monitoring_test
+          MARIADB_USER: monitoring
+          MARIADB_PASSWORD: ci-only-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    env:
+      DATABASE_URL: mysql+asyncmy://monitoring:ci-only-password@127.0.0.1:3306/monitoring_test
+      TEST_DATABASE_URL: mysql+asyncmy://monitoring:ci-only-password@127.0.0.1:3306/monitoring_test
+      JWT_SECRET: ci-only-secret-never-use-in-production-123456789
+      GENERATOR_ENABLED: "false"
+      TESTING: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.lock.txt
+            frontend/requirements.lock.txt
+            tests/requirements.lock.txt
+      - name: Install dependencies
+        run: python -m pip install -r backend/requirements.lock.txt -r frontend/requirements.lock.txt -r tests/requirements.lock.txt
+      - name: Verify migrations on MariaDB 11.7
+        working-directory: backend
+        run: |
+          alembic upgrade head
+          alembic check
+          alembic downgrade base
+          alembic upgrade head
+      - name: Run API and durable delivery tests
+        run: python -m pytest -c tests/pytest.ini tests frontend/tests
+      - name: Compile Python sources
+        run: python -m compileall -q backend/app frontend scripts
+      - name: Validate Compose configuration
+        run: |
+          python scripts/setup_env.py
+          docker compose config --quiet
+
+  compose-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install integration client dependencies
+        run: python -m pip install -r tests/requirements.lock.txt
+      - name: Create isolated configuration
+        run: python scripts/setup_env.py
+      - name: Build and start the complete stack
+        run: docker compose up --build -d --wait --wait-timeout 240
+      - name: Verify HTTP, WebSocket, persistence, and permissions
+        run: |
+          set -a
+          source .env
+          set +a
+          export SMOKE_ADMIN_PASSWORD="$ADMIN_PASSWORD"
+          python scripts/e2e_smoke.py --url http://127.0.0.1:8000 --output compose-smoke.json
+          curl --fail http://127.0.0.1:8501/_stcore/health
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose logs --tail=100
+      - name: Stop isolated stack
+        if: always()
+        run: docker compose down --volumes

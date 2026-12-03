@@ -1,0 +1,4 @@
+[
+  {"title": "測試設備讀值 A", "value": 35.5, "category": "demo", "timestamp": "2026-12-02T08:00:00+08:00"},
+  {"title": "測試設備讀值 B", "value": 85.2, "category": "demo", "timestamp": "2026-12-02T09:00:00+08:00"}
+]

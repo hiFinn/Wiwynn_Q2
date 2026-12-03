@@ -1,0 +1,83 @@
+name: ${COMPOSE_PROJECT_NAME:-wiwynn-monitor}
+
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  env_file: .env
+  environment:
+    DATABASE_URL: mysql+asyncmy://${MARIADB_USER:-monitor}:${MARIADB_PASSWORD:?Run setup_env.py}@db:3306/${MARIADB_DATABASE:-monitor}?charset=utf8mb4
+    SPOOL_DIR: /data/spool
+  networks: [monitor]
+
+services:
+  db:
+    image: mariadb:11.7.2
+    environment:
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-monitor}
+      MARIADB_USER: ${MARIADB_USER:-monitor}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?Run setup_env.py}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Run setup_env.py}
+    ports: ["127.0.0.1:3306:3306"]
+    volumes: [mariadb_data:/var/lib/mysql]
+    networks: [monitor]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+    logging: &logging
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  migrate:
+    <<: *backend
+    command: ["sh", "-c", "alembic upgrade head && python -m app.seed"]
+    depends_on:
+      db: {condition: service_healthy}
+    restart: "no"
+    logging: *logging
+
+  backend:
+    <<: *backend
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: [realtime_spool:/data/spool]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    stop_grace_period: 45s
+    restart: unless-stopped
+    logging: *logging
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    environment:
+      API_BASE_URL: http://backend:8000
+      DISPLAY_TIMEZONE: ${DISPLAY_TIMEZONE:-Asia/Taipei}
+    ports: ["127.0.0.1:8501:8501"]
+    networks: [monitor]
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging: *logging
+
+networks:
+  monitor:
+    driver: bridge
+volumes:
+  mariadb_data:
+  realtime_spool:

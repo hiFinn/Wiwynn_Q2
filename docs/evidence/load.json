@@ -1,0 +1,133 @@
+{
+  "timestamp": "2026-12-03T15:48:05.430289+00:00",
+  "clients": 20,
+  "duration_seconds": 60.0,
+  "target_events_per_second_per_client": 10.0,
+  "minimum_events_per_second_per_client": 9.52,
+  "latency_median_ms": 5.0,
+  "latency_p95_ms": 8.58,
+  "clients_detail": [
+    {
+      "client": 1,
+      "received": 571,
+      "events_per_second": 9.52,
+      "duplicates": 0
+    },
+    {
+      "client": 2,
+      "received": 571,
+      "events_per_second": 9.52,
+      "duplicates": 0
+    },
+    {
+      "client": 3,
+      "received": 571,
+      "events_per_second": 9.52,
+      "duplicates": 0
+    },
+    {
+      "client": 4,
+      "received": 571,
+      "events_per_second": 9.52,
+      "duplicates": 0
+    },
+    {
+      "client": 5,
+      "received": 571,
+      "events_per_second": 9.52,
+      "duplicates": 0
+    },
+    {
+      "client": 6,
+      "received": 571,
+      "events_per_second": 9.52,
+      "duplicates": 0
+    },
+    {
+      "client": 7,
+      "received": 571,
+      "events_per_second": 9.52,
+      "duplicates": 0
+    },
+    {
+      "client": 8,
+      "received": 571,
+      "events_per_second": 9.52,
+      "duplicates": 0
+    },
+    {
+      "client": 9,
+      "received": 571,
+      "events_per_second": 9.52,
+      "duplicates": 0
+    },
+    {
+      "client": 10,
+      "received": 571,
+      "events_per_second": 9.52,
+      "duplicates": 0
+    },
+    {
+      "client": 11,
+      "received": 571,
+      "events_per_second": 9.52,
+      "duplicates": 0
+    },
+    {
+      "client": 12,
+      "received": 571,
+      "events_per_second": 9.52,
+      "duplicates": 0
+    },
+    {
+      "client": 13,
+      "received": 571,
+      "events_per_second": 9.52,
+      "duplicates": 0
+    },
+    {
+      "client": 14,
+      "received": 571,
+      "events_per_second": 9.52,
+      "duplicates": 0
+    },
+    {
+      "client": 15,
+      "received": 571,
+      "events_per_second": 9.52,
+      "duplicates": 0
+    },
+    {
+      "client": 16,
+      "received": 571,
+      "events_per_second": 9.52,
+      "duplicates": 0
+    },
+    {
+      "client": 17,
+      "received": 571,
+      "events_per_second": 9.52,
+      "duplicates": 0
+    },
+    {
+      "client": 18,
+      "received": 571,
+      "events_per_second": 9.52,
+      "duplicates": 0
+    },
+    {
+      "client": 19,
+      "received": 571,
+      "events_per_second": 9.52,
+      "duplicates": 0
+    },
+    {
+      "client": 20,
+      "received": 571,
+      "events_per_second": 9.52,
+      "duplicates": 0
+    }
+  ],
+  "passed": true,
+  "note": "Latency depends on synchronized client/server clocks. No reconnects are hidden by this test."
+}

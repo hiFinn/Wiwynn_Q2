@@ -1,0 +1,24 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "changed_to": "viewer",
+      "disconnect_seconds": 4.016,
+      "close_code": 4401,
+      "within_5_seconds": true
+    },
+    {
+      "changed_to": "user",
+      "disconnect_seconds": 4.0,
+      "close_code": 4401,
+      "within_5_seconds": true
+    },
+    {
+      "changed_to": "viewer",
+      "disconnect_seconds": 4.032,
+      "close_code": 4401,
+      "within_5_seconds": true
+    }
+  ],
+  "test_account_disabled": true
+}
