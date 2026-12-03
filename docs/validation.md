@@ -1,6 +1,6 @@
 # 驗證紀錄
 
-執行日期：2026-12-03（Asia/Taipei）。資料庫使用官方 MariaDB 11.7.2 Windows 執行檔與 asyncmy，應用程式採 Python 3.12 原生執行。測試結果與尚未完成的容器／遠端驗證分開列示。
+本地原生驗證日期：2026-12-03（Asia/Taipei），使用官方 MariaDB 11.7.2 Windows 執行檔、asyncmy 與 Python 3.12。遠端容器驗證日期：2026-12-04（Asia/Taipei），使用 GitHub Actions Ubuntu 執行器及 Docker。以下分別列示各環境的實際結果。
 
 | 項目 | 狀態 | 證據與結果 |
 |---|---|---|
@@ -16,8 +16,9 @@
 | 20 連線負載 | 已通過 95% 門檻 | [原始報告](evidence/load.json)：60 秒內每個連線收到 571 筆，9.52 筆／秒，無重複；延遲中位數 5.0 ms、P95 8.58 ms |
 | Docker Compose 設定 | 已通過 | 官方 Compose v5.8.1 執行 `config --quiet` 通過 |
 | 依賴弱點檢查 | 已通過 | 鎖定依賴經 `pip-audit` 檢查，未回報已知弱點；測試依賴已更新至 pytest 9.2／pytest-asyncio 1.5 |
-| Docker 映像建置與容器啟動 | 尚未執行 | 開發主機未提供 Docker Engine；仍需 Docker 環境驗證 |
-| GitHub 上傳與遠端 CI | 尚未完成 | 已提供工作流程；待設定提交目的地並實際執行 |
+| Docker 映像建置與容器啟動 | 已於 Ubuntu CI 通過 | 2026-12-04 的 `compose-smoke` 實際建置映像、啟動完整 Compose 服務，通過 HTTP／WebSocket／持久化／權限整合及 Streamlit 健康檢查；[執行紀錄](https://github.com/hiFinn/Wiwynn_Q2/actions/runs/47148653638)、[CI 證據](evidence/ci.json) |
+| GitHub 上傳 | 已完成，私有儲存庫 | [hiFinn/Wiwynn_Q2](https://github.com/hiFinn/Wiwynn_Q2)；已驗證程式提交 `69f4b0ec073735963693a2fbd6c2f90c0c10b597` |
+| 遠端 MariaDB 與完整服務 CI | 兩項工作皆成功 | 2026-12-04 的 `mariadb-tests` 與 `compose-smoke` 均為 success；[執行紀錄](https://github.com/hiFinn/Wiwynn_Q2/actions/runs/47148653638)、[CI 證據](evidence/ci.json) |
 
 ## 證據範圍
 
@@ -27,4 +28,4 @@
 
 崩潰測試使用專用後端連接埠 8001 與獨立暫存，直接終止程序以避開正常關閉時的最後入庫。這驗證程序中斷與重啟恢復，並不等同主機磁碟損毀或儲存設備斷電測試。
 
-目前 MariaDB 與應用程式的本地實測採 Windows 原生方式，沒有以 SQLite 結果替代 MariaDB 整合驗證。Compose 設定通過不代表 Docker 映像已建置。開發主機沒有 Docker Engine，因此映像建置與容器啟動尚未本地執行；GitHub Actions 工作流程已準備，仍需遠端實際執行才可記錄結果。
+本地 MariaDB 與應用程式實測採 Windows 原生方式；開發主機沒有 Docker Engine，本機未執行容器。Docker 映像建置、完整服務啟動及整合測試已改由 GitHub Actions Ubuntu 執行器實際完成。[成功的工作流程](https://github.com/hiFinn/Wiwynn_Q2/actions/runs/47148653638) 對應程式提交 `69f4b0ec073735963693a2fbd6c2f90c0c10b597`，包含 `mariadb-tests` 與 `compose-smoke` 兩項成功工作；詳見 [CI 證據](evidence/ci.json)。原有本地報告的日期與測量結果保持原樣，遠端成功結果不替代本地負載或程序崩潰測試。

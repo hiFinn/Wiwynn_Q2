@@ -4,6 +4,8 @@
 
 本專案以單機 Docker Compose、單一後端 worker 為部署範圍。預設每秒產生一筆模擬資料，已接受的事件先保存在持久化暫存，再每 5 秒或累積 100 筆批次寫入資料庫。詳細流程見 [系統架構圖](docs/architecture.md)；實際測試狀態見 [驗證紀錄](docs/validation.md)。
 
+完整程式已提交至私有儲存庫 [hiFinn/Wiwynn_Q2](https://github.com/hiFinn/Wiwynn_Q2)。2026-12-04（Asia/Taipei）的 [GitHub Actions 驗證](https://github.com/hiFinn/Wiwynn_Q2/actions/runs/47148653638) 已通過 MariaDB 測試及 Ubuntu Docker 完整服務建置、啟動與 HTTP／WebSocket 整合檢查；結果另保存於 [CI 證據](docs/evidence/ci.json)。
+
 ## 技術棧
 
 | 層次 | 技術與用途 |
@@ -215,7 +217,7 @@ python -m pytest -c tests/pytest.ini tests frontend/tests
 
 完整資料庫整合測試使用 MariaDB 11.7。先建立專用測試資料庫與帳號，將 `TEST_DATABASE_URL` 設成 `mysql+asyncmy://帳號:密碼@127.0.0.1:3306/monitoring_test`，再執行相同指令。測試會重建資料表，**資料庫名稱必須以 `_test` 結尾**，請勿指向有需要保留資料的資料庫。
 
-GitHub Actions 會使用 MariaDB 11.7 執行遷移升級／檢查／降級、測試、Compose 設定驗證與映像建置。測試涵蓋 JWT、權限、資料擁有者、停用、匯入原子性、UTC 篩選、分析、Excel 及持久化暫存等行為。
+GitHub Actions 的 `mariadb-tests` 工作使用 MariaDB 11.7.2 執行遷移升級／檢查／降級、自動化測試及 Compose 設定驗證；`compose-smoke` 工作實際建置 Docker 映像、啟動完整服務，再驗證 HTTP、WebSocket、資料持久化、權限及 Streamlit 健康狀態。兩項工作已於 2026-12-04 在 Ubuntu 執行成功，見 [CI 執行紀錄](https://github.com/hiFinn/Wiwynn_Q2/actions/runs/47148653638) 與 [保存的證據](docs/evidence/ci.json)。測試涵蓋 JWT、權限、資料擁有者、停用、匯入原子性、UTC 篩選、分析、Excel 及持久化暫存等行為。
 
 20 個監控連線與每秒 10 筆的負載驗證方式，以及完整手動操作流程，見 [驗收清單](docs/acceptance.md)。測試目標與實測成績分開記錄於 [驗證紀錄](docs/validation.md)。
 
@@ -233,7 +235,7 @@ python scripts/e2e_smoke.py --output smoke-report.json
 python scripts/recovery_test.py --port 8001 --events 20 --output test-results/restart.json
 ```
 
-工具從環境變數或根目錄 `.env` 讀取 `DATABASE_URL`，環境變數優先；密碼使用 `SMOKE_ADMIN_PASSWORD` 或 `ADMIN_PASSWORD`，帳號使用 `SMOKE_ADMIN_USERNAME` 或 `ADMIN_USERNAME`。它啟動專用後端程序與獨立暫存，在批次入庫前強制結束該程序，再以停用生成器的方式重啟，檢查全部已推送事件是否恰好入庫一次、暫存是否清空。結束後停止測試程序並清理暫存，資料庫保留本次產生的即時歷史與登入稽核資料；請使用驗收資料庫。
+工具從環境變數或根目錄 `.env` 讀取 `DATABASE_URL`，環境變數優先；密碼使用 `SMOKE_ADMIN_PASSWORD` 或 `ADMIN_PASSWORD`，帳號使用 `SMOKE_ADMIN_USERNAME` 或 `ADMIN_USERNAME`。它啟動專用後端程序與獨立暫存，在批次入庫前強制結束該程序，再以停用生成器的方式重啟，檢查全部已推送事件是否恰好入庫一次、暫存是否清空。結束後停止測試程序，成功時清理暫存與日誌，失敗時將診斷檔案保留於 `test-results/recovery-*`。資料庫保留本次產生的即時歷史與登入稽核資料；請使用驗收資料庫。
 
 ## 目錄
 
@@ -255,6 +257,6 @@ compose.yaml       容器編排、網路、健康檢查與 Volume
 - 前端無法連線：確認後端 `/health/ready` 與前端 `API_BASE_URL`。Compose 內應為 `http://backend:8000`，本機開發為 `http://localhost:8000`。
 - Token 失效或權限變動：重新登入；前端會清除失效的工作階段。
 - 批次入庫暫時失敗：已接受事件保留於暫存，恢復資料庫後會重試。不要刪除 `realtime_spool`。
-- 提交 GitHub 前確認 `.env`、虛擬環境、資料庫與暫存檔案未納入版本控制。儲存庫應包含本 README、全部程式、Dockerfile／Compose、遷移、測試與範例資料。
+- [私有 GitHub 儲存庫](https://github.com/hiFinn/Wiwynn_Q2) 已包含本 README、完整程式、Dockerfile／Compose、遷移、測試、架構圖及範例資料。後續提交仍應確認 `.env`、虛擬環境、資料庫與暫存檔案未納入版本控制。
 
 框架實作依據：[FastAPI JWT](https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/)、[SQLAlchemy Async ORM](https://docs.sqlalchemy.org/en/20/orm/extensions/asyncio.html)、[Streamlit fragments](https://docs.streamlit.io/develop/api-reference/execution-flow/st.fragment)、[MariaDB 官方映像](https://hub.docker.com/_/mariadb)。

@@ -1,0 +1,220 @@
+{
+  "recorded_on": "2026-12-04",
+  "timezone": "Asia/Taipei",
+  "repository": "hiFinn/Wiwynn_Q2",
+  "visibility": "private",
+  "run_id": 47148653638,
+  "run_url": "https://github.com/hiFinn/Wiwynn_Q2/actions/runs/47148653638",
+  "head_sha": "69f4b0ec073735963693a2fbd6c2f90c0c10b597",
+  "branch": "main",
+  "event": "push",
+  "status": "completed",
+  "conclusion": "success",
+  "started_at": "2026-12-03T16:16:40Z",
+  "updated_at": "2026-12-03T16:18:30Z",
+  "source": "GitHub Actions API job statuses and job logs",
+  "automated_tests": {
+    "passed": 34,
+    "warnings": 2,
+    "duration_seconds": 11.47,
+    "database": "MariaDB 11.7.2",
+    "python": "3.12",
+    "platform": "Ubuntu"
+  },
+  "compose": {
+    "build": "success",
+    "healthy_services": [
+      "db",
+      "backend",
+      "frontend"
+    ],
+    "migration_service": "completed successfully",
+    "frontend_health": "ok",
+    "e2e": {
+      "timestamp": "2026-12-03T16:18:25.299145+00:00",
+      "passed": true,
+      "duration_seconds": 8.6,
+      "checks": [
+        "HTTP authentication, shared reads, ownership, CRUD, analysis and Excel",
+        "WebSocket authentication, push, anomaly, MariaDB history and logout disconnect",
+        "Role changes, Viewer restrictions and Admin system monitoring"
+      ],
+      "cleanup_errors": [],
+      "test_account": "smoke_c7685bbba54e",
+      "test_account_disabled": true
+    },
+    "cleanup": "docker compose down --volumes succeeded"
+  },
+  "jobs": [
+    {
+      "id": 144403627568,
+      "name": "mariadb-tests",
+      "status": "completed",
+      "conclusion": "success",
+      "run_id": 47148653638,
+      "logs_url": null,
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1
+        },
+        {
+          "name": "Initialize containers",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4
+        },
+        {
+          "name": "Install dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5
+        },
+        {
+          "name": "Verify migrations on MariaDB 11.7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6
+        },
+        {
+          "name": "Run API and durable delivery tests",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7
+        },
+        {
+          "name": "Compile Python sources",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8
+        },
+        {
+          "name": "Validate Compose configuration",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 16
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17
+        },
+        {
+          "name": "Stop containers",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 19
+        }
+      ]
+    },
+    {
+      "id": 144403628077,
+      "name": "compose-smoke",
+      "status": "completed",
+      "conclusion": "success",
+      "run_id": 47148653638,
+      "logs_url": null,
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3
+        },
+        {
+          "name": "Install integration client dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4
+        },
+        {
+          "name": "Create isolated configuration",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5
+        },
+        {
+          "name": "Build and start the complete stack",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6
+        },
+        {
+          "name": "Verify HTTP, WebSocket, persistence, and permissions",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7
+        },
+        {
+          "name": "Show service logs on failure",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 8
+        },
+        {
+          "name": "Stop isolated stack",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 19
+        }
+      ]
+    }
+  ]
+}
