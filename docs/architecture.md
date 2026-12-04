@@ -13,9 +13,16 @@ flowchart LR
     Spool -->|每 5 秒或 100 筆| Writer[批次 ORM 交易 / 重試]
     Writer --> ORM
     Writer -->|提交成功後清除| Spool
+    API --> Diagnostics[經遮蔽的系統診斷 / 發生次數]
+    Writer --> Diagnostics
+    Generator --> Diagnostics
+    WS --> Diagnostics
+    Diagnostics --> LogSpool[系統事件持久化暫存]
+    LogSpool -->|重試 / 唯一事件 ID| ORM
     Alembic[Alembic 遷移與初始帳號] --> DB
     DB --- DBVolume[(資料庫 Volume)]
     Spool --- SpoolVolume[(暫存 Volume)]
+    LogSpool --- SpoolVolume
 ```
 
 ## 執行拓撲
@@ -31,7 +38,7 @@ flowchart LR
 
 即時資料 `realtime_events` 由模擬器產生，具有唯一 ID、讀值與告警標記。所有登入者可訂閱當下串流；持久化歷史查詢限定 Admin。一般資料與即時歷史分開儲存，避免將展示模擬器資料混入使用者維護的分析資料。
 
-`users` 保存密碼雜湊、角色、啟用狀態與 Token 版本；`audit_logs` 保存關鍵操作記錄。權限檢查在 API 執行，介面上的按鈕顯示只負責使用體驗。
+`users` 保存密碼雜湊、角色、啟用狀態與 Token 版本；`audit_logs` 保存關鍵操作記錄與背景系統事件。系統事件具有唯一 `event_id`，即使入庫成功後尚未清除暫存就中斷，也不會重複建立。待入庫同類事件合併發生次數；資料庫中斷時保留暫存，恢復後重試。權限檢查在 API 執行，介面上的按鈕顯示只負責使用體驗。
 
 ## 即時資料可靠性
 
@@ -46,6 +53,8 @@ flowchart LR
 ## 日期與資源限制
 
 輸入時間須含時區；後端以 UTC 保存與回傳，介面轉為 `Asia/Taipei`。分頁、匯入檔案大小與筆數、匯出筆數、即時暫存與用戶端圖表緩衝區皆設上限。持久化暫存滿載時停止接受新事件，不以覆蓋已接受事件的方式釋放空間。
+
+趨勢查詢根據符合條件資料的首末時間，自動選擇小時、日、月、年或十年區間，維持圖表大小並保留整段資料的計數與總和。`interval` 明確說明粒度；彙整沒有靜默截斷。
 
 ## 擴充界線
 

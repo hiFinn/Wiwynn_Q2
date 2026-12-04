@@ -181,3 +181,4 @@ class TrendOut(BaseModel):
     count: int
     total: float
     average: float
+    interval: Literal["hour", "day", "month", "year", "decade"] = "hour"

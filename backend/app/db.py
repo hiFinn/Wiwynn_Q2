@@ -41,15 +41,16 @@ def utcnow() -> datetime:
 
 
 options = {"pool_pre_ping": True, "pool_recycle": 1800, "hide_parameters": True}
-if settings.database_url.startswith("sqlite+"):
+database_url = settings.sqlalchemy_url
+if database_url.drivername.startswith("sqlite+"):
     if not settings.testing:
         raise ValueError("SQLite is only supported for isolated tests; deployment requires MariaDB")
 else:
-    if not settings.database_url.startswith("mysql+asyncmy://"):
+    if database_url.drivername != "mysql+asyncmy":
         raise ValueError("DATABASE_URL must use mysql+asyncmy://")
     options.update(pool_size=settings.database_pool_size, max_overflow=settings.database_max_overflow, pool_timeout=15)
 
-engine = create_async_engine(settings.database_url, **options)
+engine = create_async_engine(database_url, **options)
 SessionLocal = async_sessionmaker(engine, expire_on_commit=False, class_=AsyncSession)
 
 

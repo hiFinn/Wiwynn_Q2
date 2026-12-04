@@ -16,7 +16,7 @@ target_metadata = Base.metadata
 
 
 def run_migrations_offline():
-    context.configure(url=settings.database_url, target_metadata=target_metadata, literal_binds=True,
+    context.configure(url=settings.sqlalchemy_url, target_metadata=target_metadata, literal_binds=True,
                       dialect_opts={"paramstyle": "named"}, compare_type=True)
     with context.begin_transaction():
         context.run_migrations()
@@ -29,7 +29,7 @@ def do_run_migrations(connection):
 
 
 async def run_async_migrations():
-    connectable = create_async_engine(settings.database_url, poolclass=pool.NullPool)
+    connectable = create_async_engine(settings.sqlalchemy_url, poolclass=pool.NullPool)
     try:
         async with connectable.connect() as connection:
             await connection.run_sync(do_run_migrations)

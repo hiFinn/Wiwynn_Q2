@@ -167,7 +167,8 @@ class DurableSpool:
 
 
 class Runtime:
-    def __init__(self):
+    def __init__(self, events=None):
+        self.events = events
         self.spool = DurableSpool(settings.spool_dir, settings.spool_max_events)
         self.clients: set[asyncio.Queue] = set()
         self._tasks: list[asyncio.Task] = []
@@ -178,13 +179,20 @@ class Runtime:
         self.last_flush: str | None = None
         self.generated = 0
         self.persisted = 0
+        self._batch_failed = False
+        self._simulator_failed = False
+
+    async def record_event(self, action: str, **context):
+        if self.events is not None:
+            await self.events.record(action, **context)
 
     def status(self) -> dict:
         return {"pending_events": self.spool.count, "connected_clients": len(self.clients),
                 "generated": self.generated, "persisted": self.persisted,
                 "last_flush": self.last_flush, "last_error": self.last_error,
                 "threshold": settings.alert_threshold,
-                "generator_enabled": settings.generator_enabled}
+                "generator_enabled": settings.generator_enabled,
+                "system_logs": self.events.status() if self.events is not None else None}
 
     async def start(self) -> None:
         await asyncio.to_thread(self.spool.open)
@@ -209,8 +217,9 @@ class Runtime:
             async with asyncio.timeout(15):
                 while self.spool.count:
                     await self.flush()
-        except Exception:
-            logger.warning("Shutdown left durable events for next startup", exc_info=True)
+        except Exception as exc:
+            await self.record_event("system.shutdown_pending", component="batch_writer", error_type=type(exc).__name__)
+            logger.warning("Shutdown left durable events for next startup error_type=%s", type(exc).__name__)
         for queue in tuple(self.clients):
             self._enqueue(queue, {"type": "shutdown"})
         await asyncio.to_thread(self.spool.close)
@@ -269,11 +278,16 @@ class Runtime:
                 break
             try:
                 await self.flush()
+                if self._batch_failed:
+                    await self.record_event("system.batch_recovered", component="batch_writer")
+                    self._batch_failed = False
                 if self.spool.count >= settings.batch_size:
                     self._flush_requested.set()
-            except Exception:
+            except Exception as exc:
                 self.last_error = "Database write failed; durable events retained for retry"
-                logger.exception("Batch write failed; durable events retained")
+                self._batch_failed = True
+                await self.record_event("system.batch_failed", component="batch_writer", error_type=type(exc).__name__)
+                logger.error("Batch write failed; durable events retained error_type=%s", type(exc).__name__)
                 # Bound retry rate during an outage, even if producers signal repeatedly.
                 with contextlib.suppress(asyncio.TimeoutError):
                     await asyncio.wait_for(self._stop.wait(), settings.batch_interval_seconds)
@@ -289,9 +303,14 @@ class Runtime:
                      "anomaly": value > settings.alert_threshold}
             try:
                 await self.publish(event)
-            except Exception:
+                if self._simulator_failed:
+                    await self.record_event("system.simulator_recovered", component="simulator")
+                    self._simulator_failed = False
+            except Exception as exc:
                 self.last_error = "Durable buffer unavailable; generation paused"
-                logger.exception("Simulator could not accept measurement")
+                self._simulator_failed = True
+                await self.record_event("system.simulator_failed", component="simulator", error_type=type(exc).__name__)
+                logger.error("Simulator could not accept measurement error_type=%s", type(exc).__name__)
             # Schedule start-to-start: fsync time must not reduce the requested rate.
             # After a long stall, reset rather than produce an unbounded catch-up burst.
             next_tick += settings.generator_interval_seconds
@@ -359,8 +378,9 @@ async def realtime_socket(websocket: WebSocket):
             await websocket.close(code=4401, reason="Authentication required or expired")
     except WebSocketDisconnect:
         pass
-    except Exception:
-        logger.exception("WebSocket unavailable")
+    except Exception as exc:
+        await runtime.record_event("system.websocket_error", component="websocket", error_type=type(exc).__name__)
+        logger.error("WebSocket unavailable error_type=%s", type(exc).__name__)
         with contextlib.suppress(RuntimeError, WebSocketDisconnect):
             await websocket.close(code=1011, reason="Service temporarily unavailable")
     finally:

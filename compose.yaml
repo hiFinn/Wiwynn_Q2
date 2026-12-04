@@ -6,7 +6,12 @@ x-backend: &backend
     dockerfile: backend/Dockerfile
   env_file: .env
   environment:
-    DATABASE_URL: mysql+asyncmy://${MARIADB_USER:-monitor}:${MARIADB_PASSWORD:?Run setup_env.py}@db:3306/${MARIADB_DATABASE:-monitor}?charset=utf8mb4
+    DATABASE_URL: ""
+    DATABASE_HOST: db
+    DATABASE_PORT: "3306"
+    DATABASE_USER: ${MARIADB_USER:-monitor}
+    DATABASE_PASSWORD: ${MARIADB_PASSWORD:?Run setup_env.py}
+    DATABASE_NAME: ${MARIADB_DATABASE:-monitor}
     SPOOL_DIR: /data/spool
   networks: [monitor]
 

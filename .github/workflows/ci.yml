@@ -3,6 +3,7 @@ name: Validate application
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -61,28 +62,41 @@ jobs:
 
   compose-smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install integration client dependencies
-        run: python -m pip install -r tests/requirements.lock.txt
+        run: python -m pip install -r tests/requirements.lock.txt -r tests/browser-requirements.lock.txt
+      - name: Install Chromium and Linux browser dependencies
+        run: python -m playwright install --with-deps chromium
       - name: Create isolated configuration
-        run: python scripts/setup_env.py
+        run: |
+          python scripts/setup_env.py
+          python scripts/compose_acceptance.py configure-ci --output test-results/compose-configuration.json
       - name: Build and start the complete stack
         run: docker compose up --build -d --wait --wait-timeout 240
       - name: Verify HTTP, WebSocket, persistence, and permissions
         run: |
-          set -a
-          source .env
-          set +a
-          export SMOKE_ADMIN_PASSWORD="$ADMIN_PASSWORD"
-          python scripts/e2e_smoke.py --url http://127.0.0.1:8000 --output compose-smoke.json
+          python scripts/compose_acceptance.py smoke --output test-results/compose-smoke.json
           curl --fail http://127.0.0.1:8501/_stcore/health
+      - name: Exercise the real Streamlit interface in Chromium
+        run: python tests/browser_acceptance.py --url http://127.0.0.1:8501 --api-url http://127.0.0.1:8000 --output test-results/browser.json
+      - name: Verify retained volumes and forced container crash recovery
+        run: python scripts/compose_acceptance.py persistence --output test-results/compose-persistence.json
       - name: Show service logs on failure
         if: failure()
         run: docker compose logs --tail=100
+      - name: Upload sanitized acceptance reports
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: acceptance-reports
+          path: test-results/*.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Stop isolated stack
         if: always()
         run: docker compose down --volumes

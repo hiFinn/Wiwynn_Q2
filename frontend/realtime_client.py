@@ -12,17 +12,20 @@ import websocket
 
 
 class RealtimeClient:
-    def __init__(self, url: str, token: str, max_points: int = 600, idle_seconds: int = 45):
+    def __init__(self, url: str, token: str, max_points: int = 600, idle_seconds: int = 45,
+                 initial_snapshot: dict[str, Any] | None = None):
+        previous = initial_snapshot or {}
         self.url = url
         self._token = token
-        self._points: deque[dict[str, Any]] = deque(maxlen=max_points)
+        self._points: deque[dict[str, Any]] = deque(previous.get("points", []), maxlen=max_points)
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._last_touch = time.monotonic()
         self._idle_seconds = idle_seconds
         self._status = "正在連線"
-        self._threshold: float | None = None
-        self._received = 0
+        self._threshold: float | None = previous.get("threshold")
+        self._received = max(len(self._points), previous.get("received", 0))
+        self._auth_failed = False
         self._connection: websocket.WebSocket | None = None
         self._thread = threading.Thread(target=self._run, name="monitor-websocket", daemon=True)
         self._thread.start()
@@ -38,7 +41,8 @@ class RealtimeClient:
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
             return {"points": list(self._points), "status": self._status,
-                    "threshold": self._threshold, "received": self._received}
+                    "threshold": self._threshold, "received": self._received,
+                    "capacity": self._points.maxlen, "auth_failed": self._auth_failed}
 
     def stop(self) -> None:
         self._stop.set()
@@ -54,6 +58,11 @@ class RealtimeClient:
     def _set_status(self, value: str) -> None:
         with self._lock:
             self._status = value
+
+    def _authentication_failed(self) -> None:
+        with self._lock:
+            self._auth_failed = True
+            self._status = "登入已失效，請重新登入"
 
     def _active(self) -> bool:
         with self._lock:
@@ -79,7 +88,7 @@ class RealtimeClient:
                         if opcode == websocket.ABNF.OPCODE_CLOSE:
                             code = struct.unpack("!H", payload[:2])[0] if len(payload) >= 2 else 1000
                             if code in (4001, 4003, 4401, 4403, 1008):
-                                self._set_status("登入已失效，請重新登入")
+                                self._authentication_failed()
                                 return
                             raise websocket.WebSocketConnectionClosedException()
                         if opcode != websocket.ABNF.OPCODE_TEXT:
@@ -102,7 +111,7 @@ class RealtimeClient:
                             self._set_status("監控服務回報錯誤，正在重試")
                 except websocket.WebSocketBadStatusException as exc:
                     if exc.status_code in (401, 403):
-                        self._set_status("登入已失效，請重新登入")
+                        self._authentication_failed()
                         return
                     self._set_status("連線中斷，正在重試")
                 except (OSError, ValueError, websocket.WebSocketException):
@@ -118,5 +127,5 @@ class RealtimeClient:
             self._token = ""
             if self._stop.is_set():
                 self._set_status("已停止")
-            elif not self._active():
+            elif not self._auth_failed and not self._active():
                 self._set_status("閒置連線已關閉")

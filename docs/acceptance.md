@@ -24,6 +24,7 @@
 1. 查詢範例 CSV 的 temperature 類別：筆數 3、總和 75.8、平均約 25.2667、最小值 24.5、最大值 26.1。
 2. 檢查分類聚合與趨勢圖，同一篩選條件下統計與 Excel 資料一致。
 3. 下載 `.xlsx` 並開啟確認可讀；以 `=1+1` 為標題建立資料後，下載結果必須是文字而非試算表公式。
+4. 查詢跨越 5,000 個小時區間的資料，確認趨勢自動改用日等較大區間，圖表明示粒度；所有區間的筆數與總和應等於同範圍統計，不得省略最早資料。
 
 ## 即時監控與歷史
 
@@ -31,6 +32,7 @@
 2. 折線圖、分類柱狀圖與異常標記持續更新；值大於 `ALERT_THRESHOLD` 時標記異常。
 3. Admin 在歷史頁查詢已入庫資料；User／Viewer 存取歷史 API 應收到 403。
 4. 登出與離開監控後確認舊訂閱結束；伺服器重啟後介面能重新連線。
+   閒置接收執行緒結束後，定時更新應自動重建連線並保留有上限的圖表視窗；已失效的 Token、暫停與登出不得自行重連。
 5. 保持 Volume，強制結束後端並啟動，確認先前已接受的暫存事件能恢復入庫、不會因重試產生重複 ID。自動化的崩潰邊界測試也列在 `tests/test_realtime.py`。
 
 原生程序的崩潰驗證可從專案根目錄執行 `python scripts/recovery_test.py --port 8001 --events 20 --output test-results/restart.json`；需要已遷移的驗收用 MariaDB 與 Admin 憑證，設定方式見 README。實測已在資料庫尚有 0 筆的情況下強制結束程序，重啟後恢復全部 20 個唯一事件、暫存降為 0；[原始報告](evidence/restart.json) 保留事件 ID 供追溯。
@@ -52,3 +54,10 @@ python scripts/load_test.py --clients 20 --duration 60 --expected-rate 10 --mini
 - 執行 `docker compose down` 再啟動，確認使用者及資料仍存在；此步驟不可加 `--volumes`。
 - Admin 應能查看稽核日誌與資料庫連線池／連線狀態。
 - HTTP 日誌與資料庫稽核記錄不可包含密碼、JWT 或資料庫密碼。
+- 資料庫中斷期間，批次入庫失敗的系統事件先存入 Volume；恢復後 Admin 可查詢 `system.batch_failed` 與 `system.batch_recovered`，可查看發生次數與首末時間。
+
+## 自動化完整驗收
+
+- `python tests/browser_acceptance.py --output test-results/browser.json`：使用真實 Chromium 操作註冊／登入、即時圖表、CRUD、CSV／JSON 上傳、篩選分頁、Excel 下載、Admin／Viewer 與登出。須先安裝 `tests/browser-requirements.lock.txt` 及 Chromium。
+- `python scripts/compose_acceptance.py persistence --output test-results/compose-persistence.json`：只在隔離的 Docker 驗收部署使用。確認容器 ID 已變更但 Volume 名稱相同，帳號、記錄擁有者與歷史事件保留；另停用資料庫再恢復，查驗系統錯誤／恢復日誌，並對 20 筆未入庫事件執行容器 KILL／恢復。
+- GitHub Actions 執行特殊字元密碼、上述真實瀏覽器及 Docker 驗收，報告保存在 `acceptance-reports` artifact。實測結果仍以 [驗證紀錄](validation.md) 所列執行為準。

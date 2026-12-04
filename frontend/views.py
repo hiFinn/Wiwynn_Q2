@@ -106,7 +106,7 @@ def data_table(items: list[dict], *, columns: list[str] | None = None) -> None:
         frame = frame[[column for column in columns if column in frame.columns]]
     for column in ("timestamp", "created_at", "updated_at"):
         if column in frame:
-            frame[column] = pd.to_datetime(frame[column], utc=True).dt.tz_convert(DISPLAY_TZ).dt.strftime("%Y-%m-%d %H:%M:%S")
+            frame[column] = pd.to_datetime(frame[column], format="ISO8601", utc=True).dt.tz_convert(DISPLAY_TZ).dt.strftime("%Y-%m-%d %H:%M:%S")
     frame = frame.rename(columns={"id": "ID", "title": "標題", "value": "數值", "category": "分類", "timestamp": "時間（臺北）", "owner_id": "建立者 ID", "anomaly": "異常", "created_at": "建立時間（臺北）", "updated_at": "更新時間（臺北）", "username": "帳號", "role": "角色", "is_active": "啟用", "action": "操作", "actor_id": "使用者 ID", "detail": "內容", "level": "等級", "resource_type": "資源類型", "resource_id": "資源 ID"})
     st.dataframe(frame, width="stretch", hide_index=True)
 
@@ -234,31 +234,41 @@ def monitor_page() -> None:
     if st.session_state["monitor_paused"]:
         st.info("監控已暫停。開始監控後將接收新的即時資料。")
         return
-    existing = st.session_state.get("realtime_client")
-    if existing and not existing.alive:
-        status = existing.snapshot()["status"]
-        if "登入已失效" in status:
-            st.error(status)
-            if st.button("返回登入畫面"):
-                clear_session()
-                st.rerun()
-            return
-        stop_monitor()
-    if "realtime_client" not in st.session_state:
-        st.session_state["realtime_client"] = RealtimeClient(websocket_url(), st.session_state["token"])
     monitor_fragment()
+
+
+def monitoring_client() -> RealtimeClient | None:
+    """Recover idle workers on fragment reruns without resurrecting logged-out sessions."""
+    if not st.session_state.get("token") or st.session_state.get("monitor_paused", False):
+        stop_monitor()
+        return None
+    client = st.session_state.get("realtime_client")
+    if client is not None and client.alive:
+        return client
+    previous = client.snapshot() if client is not None else {}
+    if previous.get("auth_failed") or "登入已失效" in previous.get("status", ""):
+        return client
+    stop_monitor()
+    client = RealtimeClient(websocket_url(), st.session_state["token"],
+                            max_points=previous.get("capacity", 600), initial_snapshot=previous)
+    st.session_state["realtime_client"] = client
+    return client
 
 
 @st.fragment(run_every="1s")
 def monitor_fragment() -> None:
-    client = st.session_state.get("realtime_client")
+    # Fragment reruns do not execute monitor_page, so recovery belongs here.
+    client = monitoring_client()
     if client is None:
         return
     client.touch()
     snapshot = client.snapshot()
     status = snapshot["status"]
-    if "登入已失效" in status:
+    if snapshot.get("auth_failed") or "登入已失效" in status:
         st.error("登入已失效。請登出後重新登入。")
+        if st.button("返回登入畫面", key="expired_monitor_login"):
+            clear_session()
+            st.rerun(scope="app")
         return
     cols = st.columns([2, 1, 1])
     cols[0].caption(f"● {status}")
@@ -270,7 +280,7 @@ def monitor_fragment() -> None:
         st.info("等待第一筆即時資料。連線建立後，圖表會自動更新。")
         return
     frame = pd.DataFrame(points)
-    frame["local_time"] = pd.to_datetime(frame["timestamp"], utc=True).dt.tz_convert(DISPLAY_TZ).dt.tz_localize(None)
+    frame["local_time"] = pd.to_datetime(frame["timestamp"], format="ISO8601", utc=True).dt.tz_convert(DISPLAY_TZ).dt.tz_localize(None)
     frame["anomaly"] = frame.get("anomaly", False)
     recent_anomalies = int(frame["anomaly"].sum())
     latest = frame.iloc[-1]
@@ -300,7 +310,7 @@ def monitor_fragment() -> None:
     with right:
         st.subheader("最新異常")
         data_table(frame.loc[frame["anomaly"], ["category", "value", "timestamp"]].tail(6).iloc[::-1].to_dict("records"))
-    st.caption("圖表保留本次連線最近 600 筆資料；切換頁面會關閉連線。重連後接收新資料，已入庫歷史由管理員查詢。")
+    st.caption("圖表保留本次監控最近 600 筆資料；切換頁面會關閉連線。重連後接收新資料，已入庫歷史由管理員查詢。")
 
 
 def analytics_page() -> None:
@@ -319,8 +329,10 @@ def analytics_page() -> None:
     categories = api().get("/analytics/categories", params=params)
     st.subheader("時間趨勢")
     if trends:
+        interval = {"hour": "小時", "day": "日", "month": "月", "year": "年", "decade": "十年"}.get(trends[0].get("interval", "hour"), "小時")
+        st.caption(f"依{interval}彙整，涵蓋目前篩選範圍的全部資料。")
         frame = pd.DataFrame(trends)
-        frame["local_time"] = pd.to_datetime(frame["timestamp"], utc=True).dt.tz_convert(DISPLAY_TZ).dt.tz_localize(None)
+        frame["local_time"] = pd.to_datetime(frame["timestamp"], format="ISO8601", utc=True).dt.tz_convert(DISPLAY_TZ).dt.tz_localize(None)
         chart = alt.Chart(frame).mark_line(point=True, color="#087e8b").encode(x=alt.X("local_time:T", title="時間（臺北）"), y=alt.Y("average:Q", title="平均值", scale=alt.Scale(zero=False)), tooltip=[alt.Tooltip("local_time:T", title="時間"), alt.Tooltip("average:Q", title="平均", format=".2f"), alt.Tooltip("count:Q", title="筆數")])
         st.altair_chart(chart.properties(height=300), width="stretch")
     st.subheader("分類統計")

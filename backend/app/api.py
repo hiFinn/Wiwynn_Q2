@@ -12,7 +12,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 from pydantic import ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import Integer, String, cast, extract, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -270,15 +270,34 @@ async def categories(filters: Filters = Depends(), user: User = Depends(get_curr
 
 @router.get("/analytics/trends", response_model=list[TrendOut], tags=["Analytics"])
 async def trends(filters: Filters = Depends(), user: User = Depends(get_current_user), session: AsyncSession = Depends(get_session)):
-    if engine.dialect.name == "sqlite":
-        bucket = func.strftime("%Y-%m-%dT%H:00:00Z", DataRecord.timestamp)
+    """Aggregate the entire filtered range, adapting calendar intervals to at most 5,000 buckets.
+
+    Each point reports its interval: hour, day, month, year, or decade (UTC).
+    Long ranges use coarser intervals instead of silently dropping older records.
+    """
+    first, last = (await session.execute(select(func.min(DataRecord.timestamp), func.max(DataRecord.timestamp))
+                                        .where(*filters.conditions()))).one()
+    if first is None:
+        return []
+    hours = int((last.replace(minute=0, second=0, microsecond=0)
+                 - first.replace(minute=0, second=0, microsecond=0)).total_seconds() // 3600) + 1
+    days = (last.date() - first.date()).days + 1
+    months = (last.year - first.year) * 12 + last.month - first.month + 1
+    interval = ("hour" if hours <= 5000 else "day" if days <= 5000 else "month" if months <= 5000
+                else "year" if last.year - first.year + 1 <= 5000 else "decade")
+    formats = {"hour": "%Y-%m-%dT%H:00:00Z", "day": "%Y-%m-%dT00:00:00Z",
+               "month": "%Y-%m-01T00:00:00Z", "year": "%Y-01-01T00:00:00Z"}
+    if interval == "decade":
+        decade = cast(func.floor(extract("year", DataRecord.timestamp) / 10) * 10, Integer)
+        bucket = cast(decade, String) + "-01-01T00:00:00Z"
+    elif engine.dialect.name == "sqlite":
+        bucket = func.strftime(formats[interval], DataRecord.timestamp)
     else:
-        bucket = func.date_format(DataRecord.timestamp, "%Y-%m-%dT%H:00:00Z")
+        bucket = func.date_format(DataRecord.timestamp, formats[interval])
     query = select(bucket.label("timestamp"), func.count(DataRecord.id).label("count"),
                    func.sum(DataRecord.value).label("total"), func.avg(DataRecord.value).label("average"))
-    result = (await session.execute(query.where(*filters.conditions()).group_by(bucket).order_by(bucket.desc()).limit(5000))).mappings().all()
-    # Cap at 5,000 hourly buckets and display chronologically (latest buckets retained).
-    return [dict(row) for row in reversed(result)]
+    result = (await session.execute(query.where(*filters.conditions()).group_by(bucket).order_by(bucket))).mappings().all()
+    return [dict(row, interval=interval) for row in result]
 
 
 def build_workbook(rows: list[dict]) -> io.BytesIO:

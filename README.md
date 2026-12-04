@@ -16,7 +16,7 @@
 | 遷移 | Alembic；使用結構操作 API，不手寫 SQL |
 | 前端 | Streamlit 多頁面、Session State、fragment 定時呈現、Altair／Pandas 圖表 |
 | 匯入／匯出 | CSV、JSON、openpyxl Excel 匯出 |
-| 部署與測試 | Docker 多階段建置、Docker Compose、pytest、MariaDB GitHub Actions CI |
+| 部署與測試 | Docker 多階段建置、Docker Compose、pytest、Playwright／Chromium、MariaDB GitHub Actions CI |
 
 應用程式的資料讀寫、聚合與健康檢查都經由 SQLAlchemy ORM，未使用原生 SQL。SQLite 僅可在明確啟用測試模式時供快速測試使用，正式執行使用 MariaDB／asyncmy。
 
@@ -30,7 +30,7 @@ docker compose up --build -d
 docker compose ps --all
 ```
 
-`setup_env.py` 依 `.env.example` 產生本機 `.env` 與隨機密碼；已有 `.env` 時會停止，避免覆寫。`.env` 已列入 `.gitignore`。若自行複製範例設定，必須替換所有 `replace-with-...` 佔位值；資料庫密碼放入 URL 前須進行 URL 編碼，初始化腳本產生的密碼可直接使用。
+`setup_env.py` 依 `.env.example` 產生本機 `.env` 與隨機密碼；已有 `.env` 時會停止，避免覆寫。`.env` 已列入 `.gitignore`。若自行複製範例設定，必須替換所有 `replace-with-...` 佔位值。Compose 將原始帳號、密碼、主機、連接埠與資料庫名稱分開傳入 SQLAlchemy `URL.create`，不需自行編碼 `MARIADB_PASSWORD`。若密碼含 `$` 或 `#`，請在 `.env` 使用單引號保存字面值。本地開發使用的 `DATABASE_URL` 則仍須對帳密進行 URL 編碼；不要把已編碼密碼填回 `MARIADB_PASSWORD`。
 
 啟動依序等待資料庫健康、執行 `migrate` 服務進行遷移與帳號初始化，再啟動後端與前端。`migrate` 顯示 `Exited (0)` 是正常結果。初始化會保留既有帳號與密碼，不會在每次重啟時重設。
 
@@ -66,7 +66,7 @@ docker compose down
 docker compose up -d
 ```
 
-`mariadb_data` 保存資料庫，`realtime_spool` 保存待入庫事件。一般停止使用 `docker compose down`，保留 Volume。`docker compose down --volumes` 會刪除持久化資料，只適合確定要清空的開發環境。
+`mariadb_data` 保存資料庫，`realtime_spool` 保存待入庫即時事件與 `system-logs` 子目錄的系統診斷。一般停止使用 `docker compose down`，保留 Volume。`docker compose down --volumes` 會刪除持久化資料，只適合確定要清空的開發環境。
 
 ## 本地開發
 
@@ -125,9 +125,11 @@ streamlit run app.py
 | 操作日誌、資料庫狀態、即時歷史查詢 | 可以 | 不可以 | 不可以 |
 
 - **資料管理**：分頁、標題查詢、分類／時間篩選、標題／時間／數值排序，單筆 CRUD 與批次匯入。
-- **即時監控**：實際 WebSocket 接收、折線圖、分類柱狀圖、異常標記、連線狀態與重連。畫面每秒更新，資料緩衝區設有上限。
-- **資料分析**：筆數、總和、平均、最大／最小、分類聚合、每小時趨勢與相同篩選條件的 Excel。
-- **系統管理**：使用者列表與角色變更、稽核操作日誌、資料庫狀態、連線池與即時歷史資料。
+- **即時監控**：實際 WebSocket 接收、折線圖、分類柱狀圖、異常標記、連線狀態與重連。畫面每秒更新，資料緩衝區設有上限；閒置接收執行緒可由畫面更新自動恢復，失效 Token 不會自動重試登入。
+- **資料分析**：筆數、總和、平均、最大／最小、分類聚合、完整時間範圍的趨勢與相同篩選條件的 Excel。趨勢自動採小時、日、月、年或十年彙整，圖表標示目前粒度；長範圍保留所有符合條件的資料，不截掉較早資料。
+- **系統管理**：使用者列表與角色變更、操作與系統事件日誌、資料庫狀態、連線池與即時歷史資料。
+
+系統日誌涵蓋啟停、API／資料庫錯誤、批次入庫失敗與恢復、模擬器失敗與恢復、WebSocket 服務錯誤。背景診斷先持久化至暫存，資料庫恢復後透過 ORM 寫入 `audit_logs`，Admin 可依時間、等級與事件類型查詢，例如 `system.batch_failed`、`system.batch_recovered`。待入庫的同類錯誤會合併發生次數與首末時間；診斷只保存經允許的欄位與錯誤類別，不保存例外訊息、密碼、Token 或請求內容。容量滿載時顯示丟棄計數並記錄容器日誌，資料庫狀態頁可查看待入庫數與寫入狀態。
 
 一般資料與模擬器的即時歷史分開儲存。一般分析頁針對使用者建立／匯入的資料；即時歷史在 Admin 頁查詢。告警目前為數值**大於** `ALERT_THRESHOLD` 時的視覺標記，沒有外部簡訊或郵件通知。
 
@@ -146,10 +148,10 @@ REST 前綴為 `/api/v1`。在 Swagger 點選 **Authorize**，使用帳號密碼
 | POST | `/records/import` | multipart `file`；CSV 或 JSON |
 | GET | `/analytics/summary` | 筆數、總和、平均、最大、最小 |
 | GET | `/analytics/categories` | 分類聚合 |
-| GET | `/analytics/trends` | 每小時趨勢 |
+| GET | `/analytics/trends` | 完整範圍、自動選擇時間粒度的趨勢；每點含 `interval` |
 | GET | `/analytics/export` | Excel 檔案 |
 | GET／PATCH | `/users`、`/users/{id}` | Admin 列表／管理權限 |
-| GET | `/admin/logs` | Admin 操作日誌 |
+| GET | `/admin/logs` | Admin 操作稽核與系統失敗／恢復事件 |
 | GET | `/admin/database` | Admin 資料庫狀態 |
 | GET | `/admin/realtime-history` | Admin 即時歷史查詢 |
 
@@ -202,6 +204,7 @@ JSON 為相同欄位的物件陣列。每筆數值須為有限數字，標題與
 | `ALERT_THRESHOLD` | `80`；超過時標記 |
 | `BATCH_INTERVAL_SECONDS`／`BATCH_SIZE` | `5` 秒／`100` 筆，先到者觸發 |
 | `SPOOL_DIR`／`SPOOL_MAX_EVENTS` | 暫存路徑／最多 100,000 筆待入庫資料 |
+| `SYSTEM_LOG_MAX_EVENTS`／`SYSTEM_LOG_FLUSH_SECONDS` | 最多 1,000 類待入庫系統事件／1 秒重試；可用 `SYSTEM_LOG_DIR` 覆寫預設子目錄 |
 | `DATABASE_POOL_SIZE`／`DATABASE_MAX_OVERFLOW` | `10`／`10` |
 | `IMPORT_MAX_BYTES`／`IMPORT_MAX_ROWS` | `5242880`／`10000` |
 | `EXPORT_MAX_ROWS` | `50000` |
@@ -218,6 +221,24 @@ python -m pytest -c tests/pytest.ini tests frontend/tests
 完整資料庫整合測試使用 MariaDB 11.7。先建立專用測試資料庫與帳號，將 `TEST_DATABASE_URL` 設成 `mysql+asyncmy://帳號:密碼@127.0.0.1:3306/monitoring_test`，再執行相同指令。測試會重建資料表，**資料庫名稱必須以 `_test` 結尾**，請勿指向有需要保留資料的資料庫。
 
 GitHub Actions 的 `mariadb-tests` 工作使用 MariaDB 11.7.2 執行遷移升級／檢查／降級、自動化測試及 Compose 設定驗證；`compose-smoke` 工作實際建置 Docker 映像、啟動完整服務，再驗證 HTTP、WebSocket、資料持久化、權限及 Streamlit 健康狀態。兩項工作已於 2026-12-04 在 Ubuntu 執行成功，見 [CI 執行紀錄](https://github.com/hiFinn/Wiwynn_Q2/actions/runs/47148653638) 與 [保存的證據](docs/evidence/ci.json)。測試涵蓋 JWT、權限、資料擁有者、停用、匯入原子性、UTC 篩選、分析、Excel 及持久化暫存等行為。
+
+完整瀏覽器驗收需額外安裝 Chromium；它會透過實際 Streamlit 頁面註冊、登入、觀察圖表、新增／匯入 CSV／JSON、篩選分頁、修改刪除、下載 Excel，以及操作 Admin／Viewer 權限：
+
+```bash
+python -m pip install -r tests/browser-requirements.lock.txt
+python -m playwright install chromium
+python tests/browser_acceptance.py --output test-results/browser.json
+```
+
+瀏覽器工具從 `.env` 或 `SMOKE_ADMIN_PASSWORD` 讀取 Admin 密碼，為每次執行建立獨立帳號與分類；完成後刪除測試資料並停用帳號。報告不保存密碼、Token 或瀏覽器追蹤檔。
+
+在專用 Docker 驗收環境執行以下命令，可實際驗證保留 Volume 的容器重建、資料庫中斷後系統日誌恢復，以及 20 筆已接受但未入庫事件的強制中止恢復：
+
+```bash
+python scripts/compose_acceptance.py persistence --output test-results/compose-persistence.json
+```
+
+此命令會停止及重建目前 Compose 專案的容器，保留 Volume，暫時調整生成／入庫頻率並在結束時恢復；應使用獨立驗收部署。CI 自動以包含 `@:/?#%+$` 的原始資料庫密碼執行上述流程，並保存遮蔽過的驗收報告。逐項原始需求的對照見 [需求驗收對照](docs/requirements.md)。
 
 20 個監控連線與每秒 10 筆的負載驗證方式，以及完整手動操作流程，見 [驗收清單](docs/acceptance.md)。測試目標與實測成績分開記錄於 [驗證紀錄](docs/validation.md)。
 

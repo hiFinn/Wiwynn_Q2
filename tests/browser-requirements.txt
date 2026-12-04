@@ -1,0 +1,5 @@
+# Official Playwright release verified against PyPI; separate from runtime images.
+playwright==1.65.3
+requests==2.34.2
+python-dotenv==1.2.4
+openpyxl==3.1.5

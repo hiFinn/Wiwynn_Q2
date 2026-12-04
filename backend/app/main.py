@@ -1,4 +1,3 @@
-import asyncio
 import json
 import logging
 import time
@@ -13,7 +12,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.api import router as api_router
 from app.config import settings
 from app.db import SessionLocal, engine
-from app.models import AuditLog, User
+from app.models import User
+from app.system_events import SystemEvents
 
 
 class JSONFormatter(logging.Formatter):
@@ -31,36 +31,48 @@ logging.basicConfig(level=settings.log_level.upper(), handlers=[handler], force=
 logger = logging.getLogger("monitor.api")
 
 
-async def record_system_error(request: Request, exc: Exception):
-    """Best effort persistence; a database outage must not block error responses."""
-    try:
-        async with asyncio.timeout(2):
-            async with SessionLocal() as session:
-                session.add(AuditLog(level="ERROR", action="system.error", detail=(
-                    f"request_id={request.state.request_id}, method={request.method}, "
-                    f"path={request.url.path}, error_type={type(exc).__name__}"
-                )[:1000]))
-                await session.commit()
-    except Exception:
-        logger.error("Could not persist system error; refer to container logs")
+async def record_system_error(request: Request, exc: Exception, action="system.api_error"):
+    """Write sanitized diagnostics to disk without depending on database health."""
+    events = getattr(request.app.state, "system_events", None)
+    if events is not None:
+        await events.record(action, component="api", error_type=type(exc).__name__,
+                            method=request.method, request_id=getattr(request.state, "request_id", None),
+                            status_code=503 if action == "system.database_error" else 500)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     from app.realtime import Runtime
 
-    runtime = Runtime()
+    events = SystemEvents()
+    app.state.system_events = events
+    runtime = Runtime(events=events)
     app.state.runtime = runtime
+    started = False
+    await events.start()
     try:
         await runtime.start()
+        started = True
+        await events.record("system.started", component="backend")
         logger.info("Backend started")
         yield
+    except Exception as exc:
+        if not started:
+            await events.record("system.start_failed", component="backend", error_type=type(exc).__name__)
+        raise
     finally:
         try:
             await runtime.stop()
+        except Exception as exc:
+            await events.record("system.shutdown_failed", component="backend", error_type=type(exc).__name__)
+            logger.error("Backend shutdown failed error_type=%s", type(exc).__name__)
         finally:
-            await engine.dispose()
-            logger.info("Backend stopped")
+            try:
+                await events.record("system.stopped", component="backend")
+                await events.stop()
+            finally:
+                await engine.dispose()
+                logger.info("Backend stopped")
 
 
 app = FastAPI(title="Realtime Data Analytics & Monitoring", version="1.0.0",
@@ -82,7 +94,7 @@ async def request_logging(request: Request, call_next):
     try:
         response = await call_next(request)
     except Exception as exc:
-        logger.exception("Unhandled request error request_id=%s method=%s path=%s", request_id, request.method, request.url.path)
+        logger.error("Unhandled request error request_id=%s method=%s error_type=%s", request_id, request.method, type(exc).__name__)
         await record_system_error(request, exc)
         return JSONResponse(status_code=500, content={"detail": "Internal server error", "request_id": request_id},
                             headers={"X-Request-ID": request_id})
@@ -95,6 +107,7 @@ async def request_logging(request: Request, call_next):
 @app.exception_handler(SQLAlchemyError)
 async def database_error(request: Request, exc: SQLAlchemyError):
     logger.error("Database operation failed request_id=%s error_type=%s", getattr(request.state, "request_id", "unknown"), type(exc).__name__)
+    await record_system_error(request, exc, action="system.database_error")
     return JSONResponse(status_code=503, content={"detail": "Database temporarily unavailable", "request_id": getattr(request.state, "request_id", "unknown")})
 
 

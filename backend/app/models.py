@@ -46,8 +46,10 @@ class RealtimeEvent(Base):
 
 class AuditLog(Base):
     __tablename__ = "audit_logs"
+    __table_args__ = (Index("uq_audit_logs_event_id", "event_id", unique=True),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    event_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     timestamp: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, index=True)
     level: Mapped[str] = mapped_column(String(16), default="INFO", index=True)
     action: Mapped[str] = mapped_column(String(64), index=True)

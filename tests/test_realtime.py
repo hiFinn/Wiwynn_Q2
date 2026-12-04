@@ -1,5 +1,7 @@
 """Durability tests exercise restart, outage, capacity, and commit/ack crash windows."""
 from datetime import datetime, timezone
+import asyncio
+import time
 from uuid import uuid4
 
 import pytest
@@ -8,6 +10,7 @@ from sqlalchemy import func, select
 from app.db import SessionLocal
 from app.models import RealtimeEvent
 from app.realtime import DurableSpool, Runtime, SpoolFullError
+from app.config import settings
 
 
 def event(**changes):
@@ -150,3 +153,52 @@ def test_slow_consumer_has_bounded_backlog_and_reconnect_signal():
     Runtime._enqueue(queue, {"type": "measurement"})
     assert queue.qsize() == 1
     assert queue.get_nowait()["type"] == "overflow"
+
+
+async def wait_for_record_count(runtime, expected, timeout=3):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        # SQLite's in-memory fixture uses a single shared connection; do not open
+        # a competing read transaction while the actual writer is committing.
+        if runtime.persisted == expected and runtime.spool.count == 0:
+            async with SessionLocal() as session:
+                assert await session.scalar(select(func.count(RealtimeEvent.id))) == expected
+            return
+        await asyncio.sleep(.01)
+    raise AssertionError(f"Scheduled writer did not persist {expected} records")
+
+
+async def test_batch_size_triggers_writer_before_timer(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "spool_dir", tmp_path)
+    monkeypatch.setattr(settings, "generator_enabled", False)
+    monkeypatch.setattr(settings, "batch_interval_seconds", 30)
+    monkeypatch.setattr(settings, "batch_size", 3)
+    runtime = Runtime()
+    await runtime.start()
+    try:
+        await runtime.publish(event())
+        await runtime.publish(event())
+        await asyncio.sleep(.05)
+        async with SessionLocal() as session:
+            assert await session.scalar(select(func.count(RealtimeEvent.id))) == 0
+        await runtime.publish(event())
+        # No direct flush(): the running scheduler must react to the threshold.
+        await wait_for_record_count(runtime, 3)
+        assert runtime.spool.count == 0
+    finally:
+        await runtime.stop()
+
+
+async def test_batch_timer_flushes_below_size_threshold(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "spool_dir", tmp_path)
+    monkeypatch.setattr(settings, "generator_enabled", False)
+    monkeypatch.setattr(settings, "batch_interval_seconds", .05)
+    monkeypatch.setattr(settings, "batch_size", 100)
+    runtime = Runtime()
+    await runtime.start()
+    try:
+        await runtime.publish(event())
+        await wait_for_record_count(runtime, 1)
+        assert runtime.spool.count == 0
+    finally:
+        await runtime.stop()
