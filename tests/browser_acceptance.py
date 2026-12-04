@@ -81,6 +81,57 @@ class Acceptance:
     def wait_count(self, expected):
         self.wait_for(lambda: self.record_page()["total"] == expected)
 
+    def wait_for_app_idle(self):
+        expect(self.page.get_by_test_id("stApp")).to_have_attribute("data-test-script-state", "notRunning")
+        expect(self.page.locator('[data-stale="true"]')).to_have_count(0)
+
+    def rerun(self, action):
+        """Observe a real script cycle, including runs too fast for polling to see."""
+        self.wait_for_app_idle()
+        self.page.evaluate("""() => {
+            const app = document.querySelector('[data-testid="stApp"]');
+            const state = { sawRunning: false, completed: false };
+            window.__browserAcceptanceRerun = state;
+            const observer = new MutationObserver(records => {
+                const current = app.getAttribute('data-test-script-state');
+                // oldValue also captures a complete running→notRunning cycle
+                // delivered in one MutationObserver callback.
+                if (current === 'running' || records.some(record => record.oldValue === 'running')) {
+                    state.sawRunning = true;
+                }
+                if (state.sawRunning && current === 'notRunning') state.completed = true;
+            });
+            observer.observe(app, { attributes: true, attributeOldValue: true,
+                attributeFilter: ['data-test-script-state'] });
+            window.__browserAcceptanceObserver = observer;
+        }""")
+        try:
+            action()
+            self.page.wait_for_function("window.__browserAcceptanceRerun.completed === true")
+            self.wait_for_app_idle()
+        finally:
+            self.page.evaluate("""() => {
+                window.__browserAcceptanceObserver.disconnect();
+                delete window.__browserAcceptanceObserver;
+                delete window.__browserAcceptanceRerun;
+            }""")
+
+    def paginate_to(self, number):
+        self.wait_for_app_idle()
+        field = self.page.get_by_role("spinbutton", name="頁碼", exact=True)
+        expect(field).to_have_count(1)
+        current = int(field.input_value())
+        while current != number:
+            step = 1 if number > current else -1
+            control = self.page.get_by_test_id("stNumberInput").filter(has=field)
+            expect(control).to_have_count(1)
+            # One click commits the page change; fill followed by Enter can cross
+            # a Streamlit rerender and resolve both old and replacement inputs.
+            self.rerun(lambda: control.get_by_role("button", name="Increment" if step > 0 else "Decrement", exact=True).click())
+            current += step
+            expect(field).to_have_count(1)
+            expect(field).to_have_value(str(current))
+
     def users(self):
         result = []
         page = 1
@@ -194,15 +245,13 @@ class Acceptance:
         self.wait_count(total)
 
     def filter_and_paginate(self):
-        self.page.get_by_role("textbox", name="分類", exact=True).first.fill(self.category)
-        self.page.get_by_role("button", name="套用篩選", exact=True).click()
+        self.page.get_by_placeholder("留空表示全部分類", exact=True).fill(self.category)
+        self.rerun(lambda: self.page.get_by_role("button", name="套用篩選", exact=True).click())
         expect(self.page.get_by_text(re.compile(r"^共 26 筆資料 · 第 1 頁"))).to_be_visible()
-        page_number = self.page.get_by_role("spinbutton", name="頁碼", exact=True)
-        page_number.fill("2")
-        page_number.press("Enter")
+        self.paginate_to(2)
         expect(self.page.get_by_text(re.compile(r"^共 26 筆資料 · 第 2 頁"))).to_be_visible()
         self.page.get_by_role("textbox", name="標題關鍵字", exact=True).fill("Browser created record")
-        self.page.get_by_role("button", name="套用篩選", exact=True).click()
+        self.rerun(lambda: self.page.get_by_role("button", name="套用篩選", exact=True).click())
         expect(self.page.get_by_text(re.compile(r"^共 1 筆資料 · 第 1 頁"))).to_be_visible()
 
     def edit_and_delete(self):
@@ -215,7 +264,7 @@ class Acceptance:
         self.wait_for(lambda: any(row["title"] == "Browser edited record" and row["value"] == 84.25 for row in self.record_page()["items"]))
         # Editing changed the title, so update the active search before deleting.
         self.page.get_by_role("textbox", name="標題關鍵字", exact=True).fill("Browser edited record")
-        self.page.get_by_role("button", name="套用篩選", exact=True).click()
+        self.rerun(lambda: self.page.get_by_role("button", name="套用篩選", exact=True).click())
         self.page.get_by_role("tab", name="修改／刪除", exact=True).click()
         panel = self.page.get_by_role("tabpanel", name="修改／刪除", exact=True)
         panel.get_by_text("刪除此筆資料", exact=True).click()
@@ -228,7 +277,7 @@ class Acceptance:
         self.goto_section("資料分析")
         self.page.get_by_role("textbox", name="分類", exact=True).fill(self.category)
         self.check("限定時間範圍")
-        self.page.get_by_role("button", name="套用篩選", exact=True).click()
+        self.rerun(lambda: self.page.get_by_role("button", name="套用篩選", exact=True).click())
         expect(self.page.get_by_role("heading", name="分類統計", exact=True)).to_be_visible()
         for label, value in {"資料筆數": "25", "數值總和": "454.00", "平均值": "18.16", "最大值": "101.00", "最小值": "0.00"}.items():
             metric = self.page.get_by_test_id("stMetric").filter(has=self.page.get_by_text(label, exact=True))
@@ -257,9 +306,7 @@ class Acceptance:
         position = next(index for index, user in enumerate(users) if user["id"] == self.user_id)
         desired_page = position // 20 + 1
         if desired_page != 1:
-            field = self.page.get_by_role("spinbutton", name="頁碼", exact=True)
-            field.fill(str(desired_page))
-            field.press("Enter")
+            self.paginate_to(desired_page)
         self.select("選擇使用者", f"{self.username} · #{self.user_id}")
         self.select("角色", "檢視者")
         self.page.get_by_role("button", name="儲存權限", exact=True).click()
