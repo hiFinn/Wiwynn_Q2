@@ -1,0 +1,13 @@
+{
+  "timestamp": "2026-12-04T07:15:20.437623+00:00",
+  "passed": true,
+  "duration_seconds": 8.66,
+  "checks": [
+    "HTTP authentication, shared reads, ownership, CRUD, analysis and Excel",
+    "WebSocket authentication, push, anomaly, MariaDB history and logout disconnect",
+    "Role changes, Viewer restrictions and Admin system monitoring"
+  ],
+  "cleanup_errors": [],
+  "test_account": "smoke_a4947f43f49c",
+  "test_account_disabled": true
+}

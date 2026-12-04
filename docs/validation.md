@@ -1,5 +1,28 @@
 # 驗證紀錄
 
+## 2026-12-04 修正後的完整驗收
+
+已驗證的程式提交為 `bef16e7f709e45ee13b2063b9e5778d5301f3599`。[GitHub Actions 執行 47287404657](https://github.com/hiFinn/Wiwynn_Q2/actions/runs/47287404657) 的 `mariadb-tests` 與 `compose-smoke` 皆成功；[CI 清單與雜湊](evidence/ci-remediation.json) 保存工作步驟及 artifact SHA-256，下載後已核對雜湊。以下結果是這次實際執行的驗收，不以早期測試取代。
+
+| 項目 | 實際結果 | 證據 |
+|---|---|---|
+| 本地真實 MariaDB 完整測試 | 69 項通過，24.17 秒 | [本地驗收摘要](evidence/review-native.json) |
+| Ubuntu CI 真實 MariaDB 完整測試 | 69 項通過，15.60 秒；8 個上游 Streamlit／NumPy 棄用警告 | [CI 執行](https://github.com/hiFinn/Wiwynn_Q2/actions/runs/47287404657)、[CI 摘要](evidence/ci-remediation.json) |
+| Alembic 0002 與模型一致性 | CI upgrade／check／downgrade／upgrade 通過；本地既有資料庫升級與 check 通過 | [CI 摘要](evidence/ci-remediation.json)、[本地摘要](evidence/review-native.json) |
+| 特殊字元資料庫密碼 | 原始密碼含 `@:/?#%+$`，完整 Docker 服務啟動並可認證／讀寫 | [設定報告](evidence/ci-compose-configuration.json)、[HTTP／WebSocket 報告](evidence/ci-compose-smoke.json) |
+| 真實 Chromium 介面驗收 | CI 11 組流程全部通過，17.32 秒；本地同流程 126.12 秒 | [CI 原始報告](evidence/ci-browser.json)、[本地原始報告](evidence/browser-native.json) |
+| 保留 Volume 的容器重建 | db／backend／frontend 容器 ID 全部改變；Volume 名稱一致，帳號、資料內容與擁有者、3 個歷史事件仍存在 | [Docker 持久化報告](evidence/ci-compose-persistence.json) |
+| 真實資料庫中斷與恢復 | 停止 MariaDB 後保留待入庫資料；恢復後 5 個檢查事件入庫，批次及日誌寫入器的失敗／恢復事件可由 Admin 查詢，未發現憑證 | [Docker 持久化報告](evidence/ci-compose-persistence.json) |
+| 真實容器強制中止 | 20 筆已接受事件尚未入庫時 KILL；暫存保留 20 筆，重新建立容器後恢復 20 個唯一事件，待入庫數為 0 | [Docker 持久化報告](evidence/ci-compose-persistence.json) |
+| 長範圍趨勢 | 5,001 個小時區間自動改用日彙整，筆數／總和與完整統計一致；跨月、年、十年範圍仍保留兩端資料 | `tests/test_analytics_ranges.py`，已納入 69 項測試 |
+| 閒置 WebSocket 與混合精度時間 | 實際閒置 worker 結束後由 fragment 重建、保留視窗；Token 撤銷／登出／暫停不重連；秒／微秒混合資料可正常呈現 | `frontend/tests/test_frontend.py`；真實瀏覽器匯入及 CRUD 流程 |
+| 系統診斷與排程 | 日誌重啟恢復、提交後中斷、防止重複、同類合併、遮蔽；批次時間與筆數門檻均實際啟動排程測試 | `tests/test_system_logs.py`、`tests/test_realtime.py`；另有 Docker 中斷實測 |
+| 原題與提交物複核 | 未發現明列功能、技術或提交項目缺漏；Swagger／認證、ORM、README、範例與架構圖已核對 | [逐項需求對照](requirements.md) |
+
+69 項 pytest 案例包含後端、前端與設定驗證，Linux 與 Windows 執行的是同一組，不能相加為 138 項。11 組 Chromium 流程及 Docker 中斷／重建是另外的整合驗收。CI 原始 JSON 由 `acceptance-reports` artifact 下載，未追改內容；`review-native.json` 與 `ci-remediation.json` 是執行結果摘要。四項自評問題均已修正，並額外修正真實介面驗收發現的混合時間精度問題。
+
+## 初版驗收紀錄（保留原始證據）
+
 本地原生驗證日期：2026-12-03（Asia/Taipei），使用官方 MariaDB 11.7.2 Windows 執行檔、asyncmy 與 Python 3.12。遠端容器驗證日期：2026-12-04（Asia/Taipei），使用 GitHub Actions Ubuntu 執行器及 Docker。以下分別列示各環境的實際結果。
 
 | 項目 | 狀態 | 證據與結果 |

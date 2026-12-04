@@ -1,0 +1,228 @@
+{
+  "recorded_on": "2026-12-04",
+  "timezone": "Asia/Taipei",
+  "repository": "hiFinn/Wiwynn_Q2",
+  "visibility": "private",
+  "head_sha": "bef16e7f709e45ee13b2063b9e5778d5301f3599",
+  "run_id": 47287404657,
+  "run_url": "https://github.com/hiFinn/Wiwynn_Q2/actions/runs/47287404657",
+  "branch": "fix/complete-acceptance",
+  "status": "completed",
+  "conclusion": "success",
+  "created_at": "2026-12-04T07:12:58Z",
+  "updated_at": "2026-12-04T07:16:44Z",
+  "tests": {
+    "passed": 69,
+    "warnings": 8,
+    "duration_seconds": 15.6,
+    "database": "MariaDB 11.7.2"
+  },
+  "artifact": {
+    "id": 15817799406,
+    "name": "acceptance-reports",
+    "sha256": "cf9ea7c94046c576fda5777e955b3e960db097fac4fe38279a1ee7ce1403bdad",
+    "download_verified": true,
+    "files": [
+      "ci-browser.json",
+      "ci-compose-configuration.json",
+      "ci-compose-persistence.json",
+      "ci-compose-smoke.json"
+    ]
+  },
+  "jobs": [
+    {
+      "id": 144887311896,
+      "name": "compose-smoke",
+      "status": "completed",
+      "conclusion": "success",
+      "run_id": 47287404657,
+      "logs_url": null,
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3
+        },
+        {
+          "name": "Install integration client dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4
+        },
+        {
+          "name": "Install Chromium and Linux browser dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5
+        },
+        {
+          "name": "Create isolated configuration",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6
+        },
+        {
+          "name": "Build and start the complete stack",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7
+        },
+        {
+          "name": "Verify HTTP, WebSocket, persistence, and permissions",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8
+        },
+        {
+          "name": "Exercise the real Streamlit interface in Chromium",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9
+        },
+        {
+          "name": "Verify retained volumes and forced container crash recovery",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 10
+        },
+        {
+          "name": "Show service logs on failure",
+          "status": "completed",
+          "conclusion": "skipped",
+          "number": 11
+        },
+        {
+          "name": "Upload sanitized acceptance reports",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 12
+        },
+        {
+          "name": "Stop isolated stack",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 13
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 25
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 26
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 27
+        }
+      ]
+    },
+    {
+      "id": 144887312475,
+      "name": "mariadb-tests",
+      "status": "completed",
+      "conclusion": "success",
+      "run_id": 47287404657,
+      "logs_url": null,
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 1
+        },
+        {
+          "name": "Initialize containers",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 2
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 3
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 4
+        },
+        {
+          "name": "Install dependencies",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 5
+        },
+        {
+          "name": "Verify migrations on MariaDB 11.7",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 6
+        },
+        {
+          "name": "Run API and durable delivery tests",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 7
+        },
+        {
+          "name": "Compile Python sources",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 8
+        },
+        {
+          "name": "Validate Compose configuration",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 9
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 16
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 17
+        },
+        {
+          "name": "Stop containers",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 18
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "number": 19
+        }
+      ]
+    }
+  ]
+}

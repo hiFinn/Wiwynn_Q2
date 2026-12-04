@@ -1,0 +1,42 @@
+{
+  "passed": true,
+  "retained_user_id": 6,
+  "retained_record_id": 29,
+  "retained_event_ids": [
+    "e86fb154-228b-4638-86e8-4a9022fb219f",
+    "fffeec1a-3379-44bc-b4ab-e1710b71e587",
+    "bd8261fb-22dd-4ba1-b056-bf3ac9ab6643"
+  ],
+  "all_container_ids_changed": true,
+  "volume_names_unchanged": true,
+  "volumes": {
+    "db": [
+      "wiwynn-monitor_mariadb_data"
+    ],
+    "backend": [
+      "wiwynn-monitor_realtime_spool"
+    ],
+    "frontend": []
+  },
+  "database_outage": {
+    "database_stopped_and_restarted": true,
+    "accepted_events_retained": 5,
+    "queryable_actions": [
+      "system.batch_failed",
+      "system.batch_recovered",
+      "system.log_writer_failed",
+      "system.log_writer_recovered"
+    ],
+    "secret_values_present": false
+  },
+  "crash_recovery": {
+    "accepted_events": 20,
+    "persisted_before_restart": 0,
+    "pending_after_kill": 20,
+    "recovered_unique_events": 20,
+    "pending_after_recovery": 0,
+    "forced_container_kill": true
+  },
+  "timestamp": "2026-12-04T07:16:40.042095+00:00",
+  "duration_seconds": 61.742
+}

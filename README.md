@@ -4,7 +4,7 @@
 
 本專案以單機 Docker Compose、單一後端 worker 為部署範圍。預設每秒產生一筆模擬資料，已接受的事件先保存在持久化暫存，再每 5 秒或累積 100 筆批次寫入資料庫。詳細流程見 [系統架構圖](docs/architecture.md)；實際測試狀態見 [驗證紀錄](docs/validation.md)。
 
-完整程式已提交至私有儲存庫 [hiFinn/Wiwynn_Q2](https://github.com/hiFinn/Wiwynn_Q2)。2026-12-04（Asia/Taipei）的 [GitHub Actions 驗證](https://github.com/hiFinn/Wiwynn_Q2/actions/runs/47148653638) 已通過 MariaDB 測試及 Ubuntu Docker 完整服務建置、啟動與 HTTP／WebSocket 整合檢查；結果另保存於 [CI 證據](docs/evidence/ci.json)。
+完整程式已提交至私有儲存庫 [hiFinn/Wiwynn_Q2](https://github.com/hiFinn/Wiwynn_Q2)。2026-12-04（Asia/Taipei）的 [修正與完整驗收 CI](https://github.com/hiFinn/Wiwynn_Q2/actions/runs/47287404657) 已通過 69 項測試、11 組真實瀏覽器流程、特殊字元密碼部署、保留 Volume 的容器重建、資料庫中斷恢復及強制中止後的 20 筆事件恢復；結果保存於 [CI 證據](docs/evidence/ci-remediation.json) 與 [逐項需求對照](docs/requirements.md)。
 
 ## 技術棧
 
@@ -220,7 +220,7 @@ python -m pytest -c tests/pytest.ini tests frontend/tests
 
 完整資料庫整合測試使用 MariaDB 11.7。先建立專用測試資料庫與帳號，將 `TEST_DATABASE_URL` 設成 `mysql+asyncmy://帳號:密碼@127.0.0.1:3306/monitoring_test`，再執行相同指令。測試會重建資料表，**資料庫名稱必須以 `_test` 結尾**，請勿指向有需要保留資料的資料庫。
 
-GitHub Actions 的 `mariadb-tests` 工作使用 MariaDB 11.7.2 執行遷移升級／檢查／降級、自動化測試及 Compose 設定驗證；`compose-smoke` 工作實際建置 Docker 映像、啟動完整服務，再驗證 HTTP、WebSocket、資料持久化、權限及 Streamlit 健康狀態。兩項工作已於 2026-12-04 在 Ubuntu 執行成功，見 [CI 執行紀錄](https://github.com/hiFinn/Wiwynn_Q2/actions/runs/47148653638) 與 [保存的證據](docs/evidence/ci.json)。測試涵蓋 JWT、權限、資料擁有者、停用、匯入原子性、UTC 篩選、分析、Excel 及持久化暫存等行為。
+GitHub Actions 的 `mariadb-tests` 工作使用 MariaDB 11.7.2 執行遷移升級／檢查／降級、69 項自動化測試及 Compose 設定驗證；`compose-smoke` 工作實際建置 Docker 映像、啟動完整服務，再驗證 HTTP、WebSocket、真實 Chromium 操作、保留 Volume 的重建、資料庫中斷與容器強制中止恢復。兩項工作已於 2026-12-04 在 Ubuntu 執行成功，見 [CI 執行紀錄](https://github.com/hiFinn/Wiwynn_Q2/actions/runs/47287404657) 與 [保存的證據](docs/evidence/ci-remediation.json)。測試涵蓋 JWT、權限、資料擁有者、停用、匯入原子性、UTC 篩選、長範圍分析、Excel、閒置連線恢復、系統日誌及持久化暫存等行為。
 
 完整瀏覽器驗收需額外安裝 Chromium；它會透過實際 Streamlit 頁面註冊、登入、觀察圖表、新增／匯入 CSV／JSON、篩選分頁、修改刪除、下載 Excel，以及操作 Admin／Viewer 權限：
 

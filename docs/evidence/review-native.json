@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-04",
+  "timezone": "Asia/Taipei",
+  "code_commit": "bef16e7f709e45ee13b2063b9e5778d5301f3599",
+  "database": "MariaDB 11.7.2",
+  "python": "3.12.16",
+  "platform": "Windows",
+  "pytest": {
+    "passed": 69,
+    "warnings": 8,
+    "duration_seconds": 24.17,
+    "command": "python -m pytest -c tests/pytest.ini tests frontend/tests"
+  },
+  "migration": {
+    "upgrade": "0002_system_event_identity",
+    "alembic_check": "no model differences"
+  },
+  "swagger": {
+    "status": 200,
+    "required_paths_checked": 14,
+    "missing_paths": []
+  },
+  "source_secret_scan": {
+    "tracked_files": 67,
+    "credential_matches": 0
+  },
+  "browser_report": "browser-native.json"
+}

@@ -1,0 +1,72 @@
+{
+  "status": "passed",
+  "started_at": "2026-12-04T07:10:07.835741+00:00",
+  "cases": [
+    {
+      "name": "register_user_through_ui",
+      "status": "passed",
+      "seconds": 4.3
+    },
+    {
+      "name": "login_through_ui",
+      "status": "passed",
+      "seconds": 4.58
+    },
+    {
+      "name": "live_websocket_chart_updates",
+      "status": "passed",
+      "seconds": 4.98
+    },
+    {
+      "name": "create_record_through_ui",
+      "status": "passed",
+      "seconds": 7.03
+    },
+    {
+      "name": "upload_csv_through_ui",
+      "status": "passed",
+      "seconds": 4.64
+    },
+    {
+      "name": "upload_json_through_ui",
+      "status": "passed",
+      "seconds": 6.77
+    },
+    {
+      "name": "filters_and_pagination_through_ui",
+      "status": "passed",
+      "seconds": 7.56
+    },
+    {
+      "name": "edit_and_delete_through_ui",
+      "status": "passed",
+      "seconds": 12.02
+    },
+    {
+      "name": "analytics_excel_download",
+      "status": "passed",
+      "seconds": 17.73
+    },
+    {
+      "name": "admin_sections_and_role_change",
+      "status": "passed",
+      "seconds": 28.44
+    },
+    {
+      "name": "viewer_restrictions_download_and_logout",
+      "status": "passed",
+      "seconds": 26.8
+    }
+  ],
+  "fixture_username": "browser_dd3f252da0e7",
+  "fixture_category": "browser_dd3f252da0e7",
+  "browser": {
+    "name": "chromium",
+    "version": "159.0.8154.6"
+  },
+  "cleanup": {
+    "removed_records": 25,
+    "test_account_disabled": true
+  },
+  "duration_seconds": 126.12
+}
