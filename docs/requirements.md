@@ -25,7 +25,7 @@
 | Admin 資料庫狀態監控、即時歷史查詢 | `/admin/database`、`/admin/realtime-history` | 連線池、查詢耗時、筆數、暫存狀態；時間／分類／異常篩選與角色拒絕 |
 | Dockerfile 多階段建置 | 前後端 `Dockerfile` | GitHub Actions 實際建置映像 |
 | Compose 多容器、網路、Volume、環境變數 | `compose.yaml`、`.env.example`、`setup_env.py` | 健康啟動、特殊密碼、保留 Volume 的完整容器重建 |
-| 完整程式上傳 GitHub | [私人儲存庫](https://github.com/hiFinn/Wiwynn_Q2) | Git 提交與 GitHub Actions 記錄 |
+| 完整程式上傳 GitHub | [公開儲存庫](https://github.com/hiFinn/Wiwynn_Q2) | Git 提交與 GitHub Actions 記錄；無須登入即可檢視與下載 |
 | README 專案介紹／技術棧／本地步驟／Docker 指令／API 連結／測試帳號 | [README](../README.md) | 文件逐項核對；帳號密碼於各部署 `.env` 產生 |
 | `.env.example`、至少一個 CSV 範例、架構圖 | [環境範例](../.env.example)、[CSV](../sample_data/measurements.csv)、[架構圖](architecture.md) | 檔案存在、範例可解析、架構與實作對照 |
 

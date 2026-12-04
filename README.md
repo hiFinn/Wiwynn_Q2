@@ -4,7 +4,7 @@
 
 本專案以單機 Docker Compose、單一後端 worker 為部署範圍。預設每秒產生一筆模擬資料，已接受的事件先保存在持久化暫存，再每 5 秒或累積 100 筆批次寫入資料庫。詳細流程見 [系統架構圖](docs/architecture.md)；實際測試狀態見 [驗證紀錄](docs/validation.md)。
 
-完整程式已提交至私有儲存庫 [hiFinn/Wiwynn_Q2](https://github.com/hiFinn/Wiwynn_Q2)。2026-12-04（Asia/Taipei）的 [修正與完整驗收 CI](https://github.com/hiFinn/Wiwynn_Q2/actions/runs/47287404657) 已通過 69 項測試、11 組真實瀏覽器流程、特殊字元密碼部署、保留 Volume 的容器重建、資料庫中斷恢復及強制中止後的 20 筆事件恢復；結果保存於 [CI 證據](docs/evidence/ci-remediation.json) 與 [逐項需求對照](docs/requirements.md)。
+完整程式已提交至公開儲存庫 [hiFinn/Wiwynn_Q2](https://github.com/hiFinn/Wiwynn_Q2)，無須登入即可檢視與下載。2026-12-04（Asia/Taipei）的 [修正與完整驗收 CI](https://github.com/hiFinn/Wiwynn_Q2/actions/runs/47287404657) 已通過 69 項測試、11 組真實瀏覽器流程、特殊字元密碼部署、保留 Volume 的容器重建、資料庫中斷恢復及強制中止後的 20 筆事件恢復；結果保存於 [CI 證據](docs/evidence/ci-remediation.json) 與 [逐項需求對照](docs/requirements.md)。
 
 ## 技術棧
 
@@ -278,6 +278,6 @@ compose.yaml       容器編排、網路、健康檢查與 Volume
 - 前端無法連線：確認後端 `/health/ready` 與前端 `API_BASE_URL`。Compose 內應為 `http://backend:8000`，本機開發為 `http://localhost:8000`。
 - Token 失效或權限變動：重新登入；前端會清除失效的工作階段。
 - 批次入庫暫時失敗：已接受事件保留於暫存，恢復資料庫後會重試。不要刪除 `realtime_spool`。
-- [私有 GitHub 儲存庫](https://github.com/hiFinn/Wiwynn_Q2) 已包含本 README、完整程式、Dockerfile／Compose、遷移、測試、架構圖及範例資料。後續提交仍應確認 `.env`、虛擬環境、資料庫與暫存檔案未納入版本控制。
+- [公開 GitHub 儲存庫](https://github.com/hiFinn/Wiwynn_Q2) 已包含本 README、完整程式、Dockerfile／Compose、遷移、測試、架構圖及範例資料。後續提交仍應確認 `.env`、虛擬環境、資料庫與暫存檔案未納入版本控制。
 
 框架實作依據：[FastAPI JWT](https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/)、[SQLAlchemy Async ORM](https://docs.sqlalchemy.org/en/20/orm/extensions/asyncio.html)、[Streamlit fragments](https://docs.streamlit.io/develop/api-reference/execution-flow/st.fragment)、[MariaDB 官方映像](https://hub.docker.com/_/mariadb)。
